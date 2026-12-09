@@ -5,6 +5,7 @@ import { useIntl } from '@edx/frontend-platform/i18n';
 import { RequestStatus } from '../data/constants';
 import { getLoadingDetailsStatus, getLoadingSettingsStatus, getSavingStatus } from './data/selectors';
 import { validateScheduleAndDetails, updateWithDefaultValues } from './utils';
+import { getCourseMeta, updateCourseMeta } from './data/api';
 
 const useLoadValuesPrompt = (
   courseId,
@@ -146,4 +147,77 @@ const useSaveValuesPrompt = (
   };
 };
 
-export { useLoadValuesPrompt, useSaveValuesPrompt };
+/**
+ * FutureX: the English course name and the mandatory flag, kept in the LMS course meta.
+ * Loaded and saved apart from the stock course details, so a failure here never touches the stock save.
+ */
+const useCourseMeta = (courseId) => {
+  const [savedMeta, setSavedMeta] = useState(null);
+  const [titleEn, setTitleEn] = useState('');
+  const [isMandatory, setIsMandatory] = useState(false);
+  const [showMetaLoadFailedAlert, setShowMetaLoadFailedAlert] = useState(false);
+  const [showMetaSaveFailedAlert, setShowMetaSaveFailedAlert] = useState(false);
+
+  const applyMeta = (meta) => {
+    setSavedMeta(meta);
+    setTitleEn(meta.title_en || '');
+    setIsMandatory(!!meta.is_mandatory);
+  };
+
+  useEffect(() => {
+    getCourseMeta(courseId)
+      .then(applyMeta)
+      .catch(() => setShowMetaLoadFailedAlert(true));
+  }, [courseId]);
+
+  const isMetaModified = !!savedMeta && (
+    titleEn !== (savedMeta.title_en || '') || isMandatory !== !!savedMeta.is_mandatory
+  );
+
+  const handleMetaChange = (value, fieldName) => {
+    setShowMetaSaveFailedAlert(false);
+    if (fieldName === 'titleEn') {
+      setTitleEn(value);
+    } else if (fieldName === 'isMandatory') {
+      setIsMandatory(value);
+    }
+  };
+
+  const handleMetaReset = () => {
+    if (savedMeta) {
+      applyMeta(savedMeta);
+    }
+    setShowMetaSaveFailedAlert(false);
+  };
+
+  const handleMetaSave = async () => {
+    if (!isMetaModified) {
+      return;
+    }
+    try {
+      applyMeta(await updateCourseMeta(courseId, {
+        level: savedMeta.level,
+        learning_mode: savedMeta.learning_mode,
+        title_en: titleEn.trim() || null,
+        is_mandatory: isMandatory,
+      }));
+    } catch (error) {
+      setShowMetaSaveFailedAlert(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  return {
+    isMetaLoaded: !!savedMeta,
+    titleEn,
+    isMandatory,
+    isMetaModified,
+    showMetaLoadFailedAlert,
+    showMetaSaveFailedAlert,
+    handleMetaChange,
+    handleMetaReset,
+    handleMetaSave,
+  };
+};
+
+export { useLoadValuesPrompt, useSaveValuesPrompt, useCourseMeta };

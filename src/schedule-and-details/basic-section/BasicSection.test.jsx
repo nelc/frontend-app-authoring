@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { render, fireEvent } from '@testing-library/react';
 import { IntlProvider } from '@edx/frontend-platform/i18n';
 
 import { INVITE_STUDENTS_LINK_ID } from './constants';
@@ -76,5 +76,31 @@ describe('<BasicSection />', () => {
     expect(decodeURIComponent(inviteLink.href)).toEqual(
       `mailto:${process.env.INVITE_STUDENTS_EMAIL_TO}?body=The course ${props.courseDisplayName}, provided by ${props.platformName}, is open for enrollment. Please navigate to this course at ${props.lmsLinkForAboutPage} to enroll.&subject=Enroll in ${props.courseDisplayName}.`,
     );
+  });
+
+  it('hides the English name and mandatory fields until the course meta is loaded', () => {
+    const { queryByLabelText } = render(<RootWrapper {...props} />);
+    expect(queryByLabelText(messages.courseTitleEnLabel.defaultMessage)).not.toBeInTheDocument();
+    expect(queryByLabelText(messages.courseIsMandatoryLabel.defaultMessage)).not.toBeInTheDocument();
+  });
+
+  it('shows the English name and mandatory fields and reports their changes', () => {
+    const onMetaChange = jest.fn();
+    const initialProps = {
+      ...props, isMetaLoaded: true, titleEn: 'Course name', isMandatory: true, onMetaChange,
+    };
+    const { getByLabelText, getByText } = render(<RootWrapper {...initialProps} />);
+    const titleEnInput = getByLabelText(messages.courseTitleEnLabel.defaultMessage);
+    const mandatorySwitch = getByLabelText(messages.courseIsMandatoryLabel.defaultMessage);
+
+    expect(titleEnInput).toHaveValue('Course name');
+    expect(titleEnInput).toHaveAttribute('maxLength', '255');
+    expect(mandatorySwitch).toBeChecked();
+    expect(getByText(messages.courseTitleEnHelpText.defaultMessage)).toBeInTheDocument();
+
+    fireEvent.change(titleEnInput, { target: { value: 'New name' } });
+    expect(onMetaChange).toHaveBeenCalledWith('New name', 'titleEn');
+    fireEvent.click(mandatorySwitch);
+    expect(onMetaChange).toHaveBeenCalledWith(false, 'isMandatory');
   });
 });

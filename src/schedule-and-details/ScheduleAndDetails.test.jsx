@@ -11,7 +11,7 @@ import MockAdapter from 'axios-mock-adapter';
 import initializeStore from '../store';
 import { executeThunk } from '../utils';
 import { courseDetailsMock, courseSettingsMock } from './__mocks__';
-import { getCourseDetailsApiUrl, getCourseSettingsApiUrl } from './data/api';
+import { getCourseDetailsApiUrl, getCourseMetaApiUrl, getCourseSettingsApiUrl } from './data/api';
 import { updateCourseDetailsQuery } from './data/thunks';
 import { DATE_FORMAT } from '../constants';
 import creditMessages from './credit-section/messages';
@@ -27,6 +27,9 @@ import ScheduleAndDetails from '.';
 let axiosMock;
 let store;
 const courseId = '123';
+const courseMetaMock = {
+  level: 'beginner', learning_mode: null, title_en: 'Old name', is_mandatory: false,
+};
 
 // Mock the tinymce lib
 jest.mock('@tinymce/tinymce-react', () => {
@@ -82,6 +85,9 @@ describe('<ScheduleAndDetails />', () => {
     axiosMock
       .onPut(getCourseDetailsApiUrl(courseId))
       .reply(200);
+    axiosMock
+      .onGet(getCourseMetaApiUrl(courseId))
+      .reply(200, courseMetaMock);
   });
   afterEach(() => {
     axiosMock.reset();
@@ -219,6 +225,84 @@ describe('<ScheduleAndDetails />', () => {
         expect(getByText(messages.errorMessage9.defaultMessage)).toBeInTheDocument();
       });
       expect(getByText(messages.buttonSaveText.defaultMessage).closest('button')).toBeDisabled();
+    });
+  });
+
+  describe('course meta (English name, mandatory)', () => {
+    const titleEnLabel = basicMessages.courseTitleEnLabel.defaultMessage;
+    const mandatoryLabel = basicMessages.courseIsMandatoryLabel.defaultMessage;
+
+    it('should load the English name and the mandatory flag', async () => {
+      const { findByLabelText, getByLabelText, queryByText } = render(<RootWrapper />);
+      expect(await findByLabelText(titleEnLabel)).toHaveValue('Old name');
+      expect(getByLabelText(mandatoryLabel)).not.toBeChecked();
+      expect(queryByText(messages.alertCourseMetaLoadFail.defaultMessage)).not.toBeInTheDocument();
+    });
+
+    it('should save the meta with the stock save, sending level and learning mode back unchanged', async () => {
+      axiosMock
+        .onPut(getCourseMetaApiUrl(courseId))
+        .reply(200, { ...courseMetaMock, title_en: 'New name', is_mandatory: true });
+      const { findByLabelText, getByLabelText, getByText } = render(<RootWrapper />);
+      fireEvent.change(await findByLabelText(titleEnLabel), { target: { value: 'New name' } });
+      fireEvent.click(getByLabelText(mandatoryLabel));
+      expect(getByText(messages.alertWarning.defaultMessage)).toBeInTheDocument();
+
+      fireEvent.click(getByText(messages.buttonSaveText.defaultMessage));
+
+      await waitFor(() => {
+        expect(axiosMock.history.put.filter(r => r.url === getCourseMetaApiUrl(courseId))).toHaveLength(1);
+        expect(axiosMock.history.put.filter(r => r.url === getCourseDetailsApiUrl(courseId))).toHaveLength(1);
+      });
+      const metaRequest = axiosMock.history.put.find(r => r.url === getCourseMetaApiUrl(courseId));
+      expect(JSON.parse(metaRequest.data)).toEqual({
+        level: 'beginner', learning_mode: null, title_en: 'New name', is_mandatory: true,
+      });
+    });
+
+    it('should send an empty English name as null', async () => {
+      axiosMock.onPut(getCourseMetaApiUrl(courseId)).reply(200, { ...courseMetaMock, title_en: null });
+      const { findByLabelText, getByText } = render(<RootWrapper />);
+      fireEvent.change(await findByLabelText(titleEnLabel), { target: { value: '  ' } });
+      fireEvent.click(getByText(messages.buttonSaveText.defaultMessage));
+
+      await waitFor(() => {
+        const metaRequest = axiosMock.history.put.find(r => r.url === getCourseMetaApiUrl(courseId));
+        expect(JSON.parse(metaRequest.data).title_en).toBeNull();
+      });
+    });
+
+    it('should show an error when PUT meta fails, and still run the stock save', async () => {
+      axiosMock.onPut(getCourseMetaApiUrl(courseId)).reply(500, 'error');
+      const { findByLabelText, getByText } = render(<RootWrapper />);
+      fireEvent.change(await findByLabelText(titleEnLabel), { target: { value: 'New name' } });
+      fireEvent.click(getByText(messages.buttonSaveText.defaultMessage));
+
+      await waitFor(() => {
+        expect(getByText(messages.alertCourseMetaSaveFail.defaultMessage)).toBeInTheDocument();
+        expect(getByText(messages.alertSuccess.defaultMessage)).toBeInTheDocument();
+      });
+      expect(axiosMock.history.put.filter(r => r.url === getCourseDetailsApiUrl(courseId))).toHaveLength(1);
+    });
+
+    it('should not call PUT meta when the meta is unchanged', async () => {
+      const { findAllByPlaceholderText, getByText } = render(<RootWrapper />);
+      const inputs = await findAllByPlaceholderText(DATE_FORMAT.toLocaleUpperCase());
+      fireEvent.change(inputs[0], { target: { value: '06/16/2023' } });
+      fireEvent.click(getByText(messages.buttonSaveText.defaultMessage));
+
+      await waitFor(() => {
+        expect(axiosMock.history.put.filter(r => r.url === getCourseDetailsApiUrl(courseId))).toHaveLength(1);
+      });
+      expect(axiosMock.history.put.filter(r => r.url === getCourseMetaApiUrl(courseId))).toHaveLength(0);
+    });
+
+    it('should show an error and hide the fields when GET meta fails, keeping the page usable', async () => {
+      axiosMock.onGet(getCourseMetaApiUrl(courseId)).reply(403, 'error');
+      const { findByText, getByText, queryByLabelText } = render(<RootWrapper />);
+      expect(await findByText(messages.alertCourseMetaLoadFail.defaultMessage)).toBeInTheDocument();
+      expect(getByText(scheduleMessages.scheduleTitle.defaultMessage)).toBeInTheDocument();
+      expect(queryByLabelText(titleEnLabel)).not.toBeInTheDocument();
     });
   });
 });

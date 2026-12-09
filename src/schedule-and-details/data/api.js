@@ -44,3 +44,27 @@ export async function getCourseSettings(courseId) {
   );
   return camelCaseObject(data);
 }
+
+// FutureX: the course meta (English name, mandatory flag) lives on the LMS (futurex-openedx-extensions).
+export const getCourseMetaApiUrl = (courseId) => `${getConfig().LMS_BASE_URL}/api/fx/courses/v1/meta/${courseId}/`;
+
+/**
+ * Get the FutureX course meta.
+ * @param {string} courseId
+ * @returns {Promise<Object>} {level, learning_mode, title_en, is_mandatory}
+ */
+export async function getCourseMeta(courseId) {
+  const { data } = await getAuthenticatedHttpClient().get(getCourseMetaApiUrl(courseId));
+  return data;
+}
+
+/**
+ * Update the FutureX course meta. All four keys are sent; level and learning_mode are required.
+ * @param {string} courseId
+ * @param {object} meta {level, learning_mode, title_en, is_mandatory}
+ * @returns {Promise<Object>}
+ */
+export async function updateCourseMeta(courseId, meta) {
+  const { data } = await getAuthenticatedHttpClient().put(getCourseMetaApiUrl(courseId), meta);
+  return data;
+}
