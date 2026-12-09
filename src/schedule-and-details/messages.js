@@ -81,6 +81,14 @@ const messages = defineMessages({
     id: 'course-authoring.schedule.alert.fail',
     defaultMessage: 'We encountered an error when saving your changes.',
   },
+  alertCourseMetaLoadFail: {
+    id: 'course-authoring.schedule.alert.course-meta.load.fail',
+    defaultMessage: 'We encountered an error when loading the English course name and the mandatory program setting.',
+  },
+  alertCourseMetaSaveFail: {
+    id: 'course-authoring.schedule.alert.course-meta.save.fail',
+    defaultMessage: 'We encountered an error when saving the English course name and the mandatory program setting.',
+  },
   errorMessage1: {
     id: 'course-authoring.schedule.schedule-section.error-message-1',
     defaultMessage: 'The certificates display behavior must be \'A date after the course end date\' if certificate available date is set.',

@@ -37,6 +37,22 @@ const messages = defineMessages({
     id: 'course-authoring.schedule.basic.promotion.button',
     defaultMessage: 'Invite your students',
   },
+  courseTitleEnLabel: {
+    id: 'course-authoring.schedule.basic.title-en.label',
+    defaultMessage: 'English course name',
+  },
+  courseTitleEnHelpText: {
+    id: 'course-authoring.schedule.basic.title-en.help-text',
+    defaultMessage: 'Shown to learners who use the platform in English. Leave it empty to show the course name.',
+  },
+  courseIsMandatoryLabel: {
+    id: 'course-authoring.schedule.basic.is-mandatory.label',
+    defaultMessage: 'Mandatory program',
+  },
+  courseIsMandatoryHelpText: {
+    id: 'course-authoring.schedule.basic.is-mandatory.help-text',
+    defaultMessage: 'Marks the course as mandatory for learners.',
+  },
 });
 
 export default messages;

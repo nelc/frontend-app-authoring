@@ -41,7 +41,7 @@ import InstructorsSection from './instructors-section';
 import RequirementsSection from './requirements-section';
 import ScheduleSidebar from './schedule-sidebar';
 import messages from './messages';
-import { useLoadValuesPrompt, useSaveValuesPrompt } from './hooks';
+import { useLoadValuesPrompt, useSaveValuesPrompt, useCourseMeta } from './hooks';
 
 const ScheduleAndDetails = ({ intl, courseId }) => {
   const courseSettings = useSelector(getCourseSettings);
@@ -103,6 +103,18 @@ const ScheduleAndDetails = ({ intl, courseId }) => {
     canShowCertificateAvailableDateField,
     courseDetails,
   );
+
+  const {
+    isMetaLoaded,
+    titleEn,
+    isMandatory,
+    isMetaModified,
+    showMetaLoadFailedAlert,
+    showMetaSaveFailedAlert,
+    handleMetaChange,
+    handleMetaReset,
+    handleMetaSave,
+  } = useCourseMeta(courseId);
 
   const {
     org,
@@ -211,6 +223,18 @@ const ScheduleAndDetails = ({ intl, courseId }) => {
               messages.alertFailAriaDescribedby,
             )}
           />
+          <AlertMessage
+            show={showMetaLoadFailedAlert}
+            variant="danger"
+            icon={ErrorOutlineIcon}
+            title={intl.formatMessage(messages.alertCourseMetaLoadFail)}
+          />
+          <AlertMessage
+            show={showMetaSaveFailedAlert}
+            variant="danger"
+            icon={ErrorOutlineIcon}
+            title={intl.formatMessage(messages.alertCourseMetaSaveFail)}
+          />
           <header>
             <span className="small text-gray-700">
               {intl.formatMessage(messages.headingSubtitle)}
@@ -239,6 +263,10 @@ const ScheduleAndDetails = ({ intl, courseId }) => {
                     marketingEnabled={marketingEnabled}
                     courseDisplayName={courseDisplayName}
                     platformName={platformName}
+                    isMetaLoaded={isMetaLoaded}
+                    titleEn={titleEn}
+                    isMandatory={isMandatory}
+                    onMetaChange={handleMetaChange}
                   />
                   {showCreditSection && (
                     <CreditSection
@@ -341,8 +369,8 @@ const ScheduleAndDetails = ({ intl, courseId }) => {
           />
         )}
         <AlertMessage
-          show={showModifiedAlert}
-          aria-hidden={showModifiedAlert}
+          show={showModifiedAlert || isMetaModified}
+          aria-hidden={showModifiedAlert || isMetaModified}
           aria-labelledby={intl.formatMessage(
             messages.alertWarningAriaLabelledby,
           )}
@@ -355,14 +383,14 @@ const ScheduleAndDetails = ({ intl, courseId }) => {
               <Button
                 key="cancel-button"
                 variant="tertiary"
-                onClick={handleResetValues}
+                onClick={() => { handleResetValues(); handleMetaReset(); }}
               >
                 {intl.formatMessage(messages.buttonCancelText)}
               </Button>
             ),
             <StatefulButton
               key="save-button"
-              onClick={handleUpdateValues}
+              onClick={() => { handleMetaSave(); handleUpdateValues(); }}
               disabled={hasErrors}
               state={
                 isQueryPending

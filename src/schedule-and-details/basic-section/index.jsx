@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl, FormattedMessage } from '@edx/frontend-platform/i18n';
 import {
-  PageBanner, Button, Card, MailtoLink, Hyperlink,
+  PageBanner, Button, Card, MailtoLink, Hyperlink, Form,
 } from '@openedx/paragon';
 import { Email as EmailIcon } from '@openedx/paragon/icons';
 
@@ -18,6 +18,10 @@ const BasicSection = ({
   marketingEnabled,
   courseDisplayName,
   platformName,
+  isMetaLoaded,
+  titleEn,
+  isMandatory,
+  onMetaChange,
 }) => {
   const intl = useIntl();
   const [showPageBanner, setShowPageBanner] = useState(true);
@@ -133,6 +137,33 @@ const BasicSection = ({
       <ul className="basic-info-list">
         {courseBasicInfo.map(renderBasicInfo)}
       </ul>
+      {isMetaLoaded && (
+        <>
+          <Form.Group className="form-group-custom">
+            <Form.Label>{intl.formatMessage(messages.courseTitleEnLabel)}</Form.Label>
+            <Form.Control
+              value={titleEn}
+              name="titleEn"
+              dir="ltr"
+              maxLength={255}
+              onChange={(e) => onMetaChange(e.target.value, 'titleEn')}
+            />
+            <Form.Control.Feedback>
+              {intl.formatMessage(messages.courseTitleEnHelpText)}
+            </Form.Control.Feedback>
+          </Form.Group>
+          <Form.Group className="form-group-custom">
+            <Form.Switch
+              name="isMandatory"
+              checked={isMandatory}
+              onChange={(e) => onMetaChange(e.target.checked, 'isMandatory')}
+              helperText={intl.formatMessage(messages.courseIsMandatoryHelpText)}
+            >
+              {intl.formatMessage(messages.courseIsMandatoryLabel)}
+            </Form.Switch>
+          </Form.Group>
+        </>
+      )}
       {marketingEnabled ? renderPageBanner() : renderCoursePromotion()}
     </section>
   );
@@ -146,6 +177,17 @@ BasicSection.propTypes = {
   marketingEnabled: PropTypes.bool.isRequired,
   courseDisplayName: PropTypes.string.isRequired,
   platformName: PropTypes.string.isRequired,
+  isMetaLoaded: PropTypes.bool,
+  titleEn: PropTypes.string,
+  isMandatory: PropTypes.bool,
+  onMetaChange: PropTypes.func,
+};
+
+BasicSection.defaultProps = {
+  isMetaLoaded: false,
+  titleEn: '',
+  isMandatory: false,
+  onMetaChange: () => {},
 };
 
 export default BasicSection;
